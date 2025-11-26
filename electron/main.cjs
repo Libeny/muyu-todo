@@ -30,6 +30,16 @@ function createWindow() {
   const startUrl = process.env.ELECTRON_START_URL || `file://${path.join(__dirname, '../dist/index.html')}`;
   mainWindow.loadURL(startUrl);
 
+  mainWindow.on('close', (event) => {
+    if (!app.isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+    return false;
+  });
+}
+
+function setupIPC() {
   // IPC: Save Data
   ipcMain.handle('save-data', async (event, data) => {
     try {
@@ -54,14 +64,6 @@ function createWindow() {
       return null;
     }
   });
-
-  mainWindow.on('close', (event) => {
-    if (!app.isQuitting) {
-      event.preventDefault();
-      mainWindow.hide();
-    }
-    return false;
-  });
 }
 
 function createTray() {
@@ -71,7 +73,7 @@ function createTray() {
   const contextMenu = Menu.buildFromTemplate([
     { label: 'Show Muji Note', click: () => mainWindow.show() },
     { type: 'separator' },
-    { label: 'Open Data Folder', click: () => shell.showItemInFolder(DATA_FILE) }, // Helpful feature
+    { label: 'Open Data Folder', click: () => shell.showItemInFolder(DATA_FILE) },
     { type: 'separator' },
     { label: 'Quit', click: () => {
       app.isQuitting = true;
@@ -86,6 +88,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  setupIPC(); // Register handlers FIRST
   createWindow();
   createTray();
 

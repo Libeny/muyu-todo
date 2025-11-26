@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Archive, ChevronLeft, ChevronRight, X, Scissors, RotateCcw } from 'lucide-react';
+import { Archive, ChevronLeft, ChevronRight, X, Scissors, RotateCcw, Type } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 
 const ipcRenderer = window.require ? window.require('electron').ipcRenderer : null;
+
+const FONT_THEMES = [
+  'var(--font-default)', // Caveat + Long Cang
+  'var(--font-cute)',    // Patrick Hand + ZCOOL KuaiLe
+  'var(--font-neat)'     // Indie Flower + Ma Shan Zheng
+];
 
 function App() {
   const [activePages, setActivePages] = useState({});
@@ -13,7 +19,11 @@ function App() {
   const [showArchive, setShowArchive] = useState(false);
   const [numLines, setNumLines] = useState(10);
   
-  // Undo State
+  const [isLoaded, setIsLoaded] = useState(false);
+  
+  // Font State
+  const [fontIndex, setFontIndex] = useState(0);
+  
   const [showUndo, setShowUndo] = useState(false);
   const [undoCount, setUndoCount] = useState(0);
   
@@ -21,28 +31,40 @@ function App() {
   const undoIntervalRef = useRef(null); 
   const contentRef = useRef(null);
 
-  // Load Data
   useEffect(() => {
     async function load() {
       if (ipcRenderer) {
-        const data = await ipcRenderer.invoke('load-data');
-        if (data) {
-          setActivePages(data.activePages || {});
-          setArchived(data.archived || []);
+        try {
+          const data = await ipcRenderer.invoke('load-data');
+          if (data) {
+            setActivePages(data.activePages || {});
+            setArchived(data.archived || []);
+            setFontIndex(data.fontIndex || 0); // Load font pref
+          }
+        } catch (e) {
+          console.error("Failed to load data", e);
+        } finally {
+          setIsLoaded(true);
         }
+      } else {
+        setIsLoaded(true);
       }
     }
     load();
   }, []);
 
-  // Save Data
+  // Save Data & Font Pref
   useEffect(() => {
-    if (ipcRenderer) {
-      ipcRenderer.invoke('save-data', { activePages, archived });
+    if (ipcRenderer && isLoaded) {
+      ipcRenderer.invoke('save-data', { activePages, archived, fontIndex });
     }
-  }, [activePages, archived]);
+  }, [activePages, archived, isLoaded, fontIndex]);
 
-  // Dynamic Lines
+  // Apply Font
+  useEffect(() => {
+    document.documentElement.style.setProperty('--font-current', FONT_THEMES[fontIndex]);
+  }, [fontIndex]);
+
   useEffect(() => {
     if (!contentRef.current) return;
     const calculateLines = () => {
@@ -57,6 +79,10 @@ function App() {
     calculateLines();
     return () => observer.disconnect();
   }, []);
+
+  const toggleFont = () => {
+    setFontIndex(prev => (prev + 1) % FONT_THEMES.length);
+  };
 
   const getDataPageIndex = (uiPage) => {
     if (uiPage === 0) return 0; 
@@ -78,9 +104,7 @@ function App() {
       
       if (completed && !newItems[lineIndex]?.completed) {
         newStyle = {
-           rotation: (Math.random() * 4 - 2).toFixed(1),
-           width: (95 + Math.random() * 10).toFixed(0) + '%',
-           top: (50 + Math.random() * 10 - 5).toFixed(0) + '%'
+           rotation: (Math.random() * 3 - 1.5).toFixed(1), 
         };
       }
 
@@ -96,7 +120,6 @@ function App() {
     const targetIndex = getDataPageIndex(currentPage);
     const currentData = activePages[targetIndex];
     
-    // Check if empty
     const isEmpty = !currentData || !currentData.items || currentData.items.every(i => !i.text.trim());
 
     if (!isEmpty) {
@@ -108,7 +131,6 @@ function App() {
       setArchived(prev => [noteToArchive, ...prev]);
     }
 
-    // SHIFT LEFT (Delete from active)
     setActivePages(prev => {
       const newPages = {};
       const indices = Object.keys(prev).map(Number).sort((a, b) => a - b);
@@ -117,13 +139,12 @@ function App() {
         if (idx < targetIndex) {
           newPages[idx] = prev[idx];
         } else if (idx > targetIndex) {
-          newPages[idx - 1] = prev[idx]; // Shift down
+          newPages[idx - 1] = prev[idx]; 
         }
       });
       return newPages;
     });
 
-    // Show Undo ONLY if archived (content existed)
     if (!isEmpty) {
       startUndoTimer();
     }
@@ -152,7 +173,6 @@ function App() {
     const [lastArchived, ...remainingArchived] = archived;
     const targetIndex = getDataPageIndex(currentPage);
 
-    // SHIFT RIGHT (Insert back)
     setActivePages(prev => {
       const newPages = {};
       const indices = Object.keys(prev).map(Number).sort((a, b) => a - b);
@@ -172,7 +192,6 @@ function App() {
     
     setArchived(remainingArchived);
     
-    // Stop timer
     setShowUndo(false);
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     if (undoIntervalRef.current) clearInterval(undoIntervalRef.current);
@@ -211,9 +230,14 @@ function App() {
     const dataIndex = getDataPageIndex(currentPage === 0 ? 1 : currentPage);
     const pageData = activePages[dataIndex] || { items: [] };
     
+    // Check if we have hidden items
+    const hasMore = pageData.items.length > numLines;
+    // Check if any of the hidden items actually have text (ignore empty tail)
+    const hasHiddenContent = pageData.items.slice(numLines).some(i => i.text.trim() !== '');
+
     for (let i = 0; i < numLines; i++) {
       const item = pageData.items[i] || { text: '', completed: false };
-      const style = item.style || { rotation: -1, width: '100%', top: '55%' };
+      const style = item.style || { rotation: -1 }; 
 
       lines.push(
         <div key={i} className="todo-item">
@@ -224,24 +248,35 @@ function App() {
             {item.completed && <span className="checkmark">✔</span>}
           </div>
           
-          <input
-            className="todo-input"
-            value={item.text}
-            onChange={(e) => updateItem(i, e.target.value, item.completed)}
-            spellCheck={false}
-            disabled={currentPage === 0}
-          />
-          
-          {item.completed && (
-             <div className="strikethrough-line" style={{ 
-               transform: `rotate(${style.rotation}deg)`,
-               width: style.width,
-               top: style.top
-             }} />
-          )}
+          <div className="input-wrapper">
+             <input
+               className={`todo-input ${item.completed ? 'completed' : ''}`}
+               value={item.text}
+               onChange={(e) => updateItem(i, e.target.value, item.completed)}
+               spellCheck={false}
+               disabled={currentPage === 0}
+             />
+             
+             <div className={`text-mirror ${item.completed ? 'visible' : ''}`}>
+               {item.text}
+               <div className="strikethrough-line" style={{ 
+                 transform: `rotate(${style.rotation}deg)`
+               }} />
+             </div>
+          </div>
         </div>
       );
     }
+    
+    // Add the indicator
+    if (hasHiddenContent) {
+      lines.push(
+        <div key="more-indicator" className="more-indicator" title="Resize window to see more">
+          ...
+        </div>
+      );
+    }
+
     return lines;
   };
 
@@ -273,7 +308,6 @@ function App() {
             >
               <div className="cover-tape-strip">MUYU NOTE</div>
               
-              {/* Muji Style Sticky Note */}
               <div className="sticky-note">
                 <div style={{ fontSize: '0.9rem', opacity: 0.6, marginBottom: 5 }}>Memo</div>
                 <div>Simplicity<br/>is nature.</div>
@@ -301,11 +335,17 @@ function App() {
 
         {/* Bottom Bar */}
         <div className="bottom-bar">
+          {/* Archive Box Button */}
           <button className="action-btn" onClick={() => setShowArchive(true)} title="Archive Box">
             <Archive size={22} strokeWidth={1.5} />
           </button>
+          
+          {/* Font Toggle Button */}
+          <button className="action-btn" onClick={toggleFont} title="Change Font Style" style={{ marginLeft: 5 }}>
+            <Type size={22} strokeWidth={1.5} />
+          </button>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, justifyContent: 'center' }}>
             <button 
               className="action-btn" 
               onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
@@ -337,7 +377,6 @@ function App() {
             <Scissors size={22} strokeWidth={1.5} style={{ transform: 'rotate(-90deg)' }} />
           </button>
 
-          {/* Resize Grip Visual */}
           <div className="resize-grip"></div>
         </div>
 
