@@ -1,0 +1,31 @@
+:root {
+  --paper-color: #fcfaf2;
+  --line-color: #e0e0e0;
+  --text-color: #4a4a4a;
+  --font-hand: 'Caveat', 'Long Cang', cursive;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #e5e5e5; /* Desktop background */
+  font-family: var(--font-hand);
+  color: var(--text-color);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden; /* Prevent body scroll, handle in app */
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}

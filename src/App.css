@@ -1,0 +1,286 @@
+:root {
+  --paper-color: #fcfaf2;
+  --line-color: #e0e0e0; 
+  --text-color: #2c2c2c;
+  --tape-color: #5a5a5a;
+  --font-hand: 'Caveat', 'Long Cang', cursive;
+  --line-height: 50px;
+}
+
+.app-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100vh;
+  background-color: transparent;
+  /* Padding creates space for the window shadow so it doesn't look cut off */
+  padding: 20px; 
+}
+
+.muji-pad {
+  width: 100%;
+  height: 100%;
+  background-color: var(--paper-color);
+  /* Soft shadow, no border */
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 0 1px rgba(0,0,0,0.1); 
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px; /* Slightly smoother corners */
+  overflow: hidden;
+}
+
+/* Drag Header */
+.drag-header {
+  height: 25px;
+  width: 100%;
+  /* Subtle gradient for top edge */
+  background: linear-gradient(to bottom, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0) 100%);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+  cursor: grab;
+  z-index: 100;
+}
+
+/* Main Lined Paper */
+.paper-content {
+  flex: 1;
+  position: relative;
+  background-image: linear-gradient(transparent calc(var(--line-height) - 1px), var(--line-color) var(--line-height));
+  background-size: 100% var(--line-height);
+  background-position: 0 0px; 
+  padding-top: 5px; 
+  overflow-y: hidden;
+}
+
+.todo-item {
+  height: var(--line-height);
+  display: flex;
+  align-items: center;
+  padding: 0 25px;
+  font-size: 1.5rem;
+  position: relative;
+}
+
+.checkbox {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #999;
+  border-radius: 3px;
+  margin-right: 15px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  z-index: 2;
+}
+
+.checkbox:hover { border-color: #666; }
+.checkbox.checked { border-color: #555; }
+
+.checkmark {
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #333;
+  margin-top: -4px;
+}
+
+.todo-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-hand);
+  font-size: 1.5rem;
+  color: var(--text-color);
+  width: 100%;
+  height: 100%;
+  padding-top: 6px;
+  position: relative;
+  z-index: 2;
+}
+
+.strikethrough-line {
+  position: absolute;
+  left: 50px;
+  right: 20px;
+  top: 55%;
+  height: 2px;
+  background-color: #4a4a4a;
+  opacity: 0.7;
+  pointer-events: none;
+  transform-origin: left center;
+  z-index: 10;
+  border-radius: 50% 50% 50% 50% / 2px 2px 2px 2px;
+}
+
+/* Bottom Controls */
+.bottom-bar {
+  height: 50px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  background: var(--paper-color);
+  z-index: 80;
+  border-top: 1px solid rgba(0,0,0,0.03);
+  position: relative; /* For resize handle */
+}
+
+.action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #aaa;
+  transition: all 0.2s;
+  padding: 5px;
+  border-radius: 50%;
+}
+.action-btn:hover { color: #555; background: rgba(0,0,0,0.05); }
+.action-btn:disabled { cursor: not-allowed; }
+
+/* Resize Grip Indicator */
+.resize-grip {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  /* Diagonal lines pattern */
+  background: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 2px,
+    #ccc 2px,
+    #ccc 3px
+  );
+  cursor: se-resize; /* Suggest resizing */
+  pointer-events: none; /* Let click pass through to window frame */
+  opacity: 0.5;
+}
+
+/* --- Frosted Cover (Page 0) --- */
+.frosted-cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.15); 
+  backdrop-filter: blur(1.5px); 
+  z-index: 50;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+
+.cover-tape-strip {
+  width: 100%;
+  height: 60px; 
+  background-color: var(--tape-color);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: rgba(255,255,255,0.3);
+  font-size: 0.9rem;
+  letter-spacing: 3px;
+  font-weight: bold;
+}
+
+/* Muji Style Sticky Note */
+.sticky-note {
+  position: absolute;
+  bottom: 80px; /* Moved UP to clear bottom bar (50px) + margin */
+  right: 25px;
+  transform: rotate(-2deg); /* Slight natural rotation */
+  width: 160px; 
+  height: 110px;
+  background-color: #f7f2dd; 
+  box-shadow: 2px 4px 8px rgba(0,0,0,0.1);
+  padding: 15px;
+  font-family: var(--font-hand);
+  color: #666;
+  font-size: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  line-height: 1.1;
+}
+.sticky-note::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,0.05) 50%);
+}
+
+/* Undo Toast */
+.undo-toast {
+  position: absolute;
+  bottom: 70px; /* Lifted slightly */
+  left: 50%;
+  transform: translateX(-50%);
+  background: #333;
+  color: #fff;
+  padding: 8px 20px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 200;
+  cursor: pointer;
+}
+
+/* Archive Drawer */
+.archive-slot {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #f4f1e8;
+  transform: translateY(100%);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 90; 
+  display: flex;
+  flex-direction: column;
+}
+.archive-slot.open { transform: translateY(0); }
+
+.archive-list {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.archived-sheet {
+  background: #fff;
+  padding: 12px;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  cursor: default;
+  position: relative;
+}
+
+.restore-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #666;
+}
+.archived-sheet:hover .restore-btn { opacity: 1; }
